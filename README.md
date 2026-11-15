@@ -6,7 +6,7 @@ A web-based calendar and scheduling tool built to help working students automati
 *   **Requirements:** Any modern web browser (Chrome, Firefox, Safari, Edge). 
 *   **Test User ID/Password:** None required. The app relies on browser `localStorage` to save your calendar data and requires no login.
 *   **How to Run:**
-    *   **Live Version:** Visit the hosted GitHub Pages link: ***********
+    *   **Live Version:** Visit the hosted GitHub Pages link: https://powellisaac6.github.io/HCI-Group-3-Project/
     *   **Local Version:** Clone the repository and simply double-click `index.html` to open it in your web browser. 
 
 ## Operating Instructions
