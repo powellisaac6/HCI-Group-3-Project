@@ -70,6 +70,7 @@ const UPLOADS = {
     doc: () => SYLLABUS,
     heading: "CS 4352 - Foundations of HCI",
     prefix: "syl-",
+    help: "Review the document below. To see classes and deadlines, click Next. The calendar does not add anything until Add to calendar is clicked. Note: Demo only loads a sample syllabus.",
     events: () => syllabusEvents(),
     info: (events) =>
       `${SYLLABUS.info} - ${events.filter((e) => e.id.startsWith("syl-class")).length} class sessions`,
@@ -86,14 +87,15 @@ const UPLOADS = {
     doc: () => WORK,
     heading: WORK.heading,
     prefix: "work-",
+    help: "Review the document below. To see shifts, click Next. The calendar does not add anything until Add to calendar is clicked. Note: Demo only loads a sample work schedule.",
     events: () => workEvents(),
     info: (events) =>
-      `${events.length} shifts found: 3 regular weekly shifts plus ${WORK.extra.length} picked-up shifts`,
+      `${events.length} shifts total: ${events.length - WORK.extra.length} regular shifts (${WORK.weekly.length} shifts per week over the period Aug 25 - Dec 10), and ${WORK.extra.length} one-time picked-up shifts`,
     list: () =>
       WORK.weekly
         .map(
           (s) =>
-            `<li><b>Every ${DAYS[s.day]}</b> ${formatTime(s.start)} - ${formatTime(s.end)}</li>`,
+            `<li><b>Every ${DAYS[s.day]}</b> ${formatTime(s.start)} - ${formatTime(s.end)} (${weeklyCount(s)} shifts)</li>`,
         )
         .join("") +
       WORK.extra
@@ -105,6 +107,12 @@ const UPLOADS = {
     done: (events) => `${events.length} work shifts added to your calendar.`,
   },
 };
+
+// counts the number of times one shift repeats in a semester
+const weeklyCount = (s) =>
+  workEvents().filter(
+    (e) => fromKey(e.date).getDay() === s.day && e.start === s.start && e.end === s.end,
+  ).length;
 
 // events from the upload dialog, only saved once the user hits "Add to calendar"
 let pendingEvents = [];
@@ -613,6 +621,7 @@ function openUpload(kind) {
   showStep(1);
   $("#s-file").src = upload.doc().file;
   $("#s-title").textContent = upload.doc().title;
+  $("#s-help").textContent = upload.help;
   $("#s-heading").textContent = upload.heading;
   $("#s-info").textContent = upload.info(pendingEvents);
   $("#s-list").innerHTML = upload.list();

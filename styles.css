@@ -179,6 +179,26 @@ header h1 {
   text-align: left;
 }
 
+/* legend above the calendar that maps colors to events */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0 26px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+}
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
 /* Sun-Sat header row, reused by the week view */
 .weekdays {
   display: grid;
