@@ -3,8 +3,8 @@ const STORAGE_KEY = "calendar-events";
 const HOUR_HEIGHT = parseFloat(
   getComputedStyle(document.documentElement).getPropertyValue("--hour-height"),
 );
-const CLASS_COLOR = "#7c8cff";
-const DUE_COLOR = "#ff3d7f";
+const CLASS_COLOR = "#9181d1";
+const DUE_COLOR = "#d9849c";
 // hardcoded for now, the "upload" just loads this
 const SYLLABUS = {
   file: "syllabus.pdf",
@@ -22,7 +22,7 @@ const SYLLABUS = {
     ["2026-12-13", "DP6 Due"],
   ],
 };
-const WORK_COLOR = "#2de2b6";
+const WORK_COLOR = "#76a586";
 // hardcoded like the syllabus; matches what's printed in work_schedule.pdf
 const WORK = {
   file: "work_schedule.pdf",
@@ -60,7 +60,7 @@ const MAX_FILE_MB = 10;
 
 // deadlines can be split into checkpoints ("mini-deadlines") that are
 // placed in free time leading up to the due date so nothing collides
-const MINI_COLOR = "#c06cff";
+const MINI_COLOR = "#c8984a";
 const MINI_STEPS = [
   { label: "Outline", daysBefore: 7 },
   { label: "Draft", daysBefore: 4 },

@@ -1,16 +1,15 @@
 /* colors and the hour height live here; app.js reads --hour-height too */
 :root {
-  --bg: #0c1145;
-  --panel: rgba(255, 255, 255, 0.06);
-  --line: rgba(140, 150, 255, 0.18);
-  --text: #eef0ff;
-  --muted: #8f97e0;
-  --pink: #ff3d7f;
-  --teal: #2de2b6;
-  --danger: #ff4d5e;
-  --grad: linear-gradient(135deg, #ff3d7f, #ff6a5c);
+  --bg: #f5f4fa;
+  --panel: #ffffff;
+  --line: #dedce8;
+  --text: #303044;
+  --muted: #66667c;
+  --accent: #6757a5;
+  --teal: #3f7a58;
+  --danger: #c0434f;
   --hour-height: 48px;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -24,7 +23,7 @@ body {
 }
 
 body {
-  background: linear-gradient(160deg, #1a1f6b, var(--bg));
+  background: var(--bg);
   color: var(--text);
   font:
     15px/1.4 "Outfit",
@@ -43,13 +42,13 @@ button {
     background 0.15s;
 }
 button:hover {
-  filter: brightness(1.25);
+  filter: brightness(0.95);
 }
 button:active {
   transform: scale(0.95);
 }
 button:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -65,7 +64,7 @@ aside {
   flex: none;
   width: 260px;
   padding: 26px 20px;
-  background: rgba(8, 12, 50, 0.5);
+  background: #ffffff;
   border-right: 1px solid var(--line);
 }
 
@@ -121,29 +120,29 @@ header h1 {
 .btn.primary,
 #upload-syllabus {
   border: 0;
-  background: var(--grad);
+  background: var(--accent);
+  color: #fff;
 }
 /* margin-top: auto pushes the clear button to the bottom of the sidebar */
 #reset {
   align-self: flex-start;
   margin-top: auto;
   padding: 5px 14px;
-  color: #ff7a9c;
+  color: var(--muted);
   font-size: 12px;
 }
 #upload-work {
-  border-color: var(--teal);
-  color: var(--teal);
+  border-color: var(--muted);
 }
 
 /* the two upload buttons swap their look on hover, so no brightness filter here */
 #upload-syllabus:hover {
-  background: linear-gradient(135deg, #7c8cff, #c06cff);
+  background: #584a8f;
   filter: none;
 }
 #upload-work:hover {
-  background: var(--teal);
-  color: #0c1145;
+  background: var(--text);
+  color: #ffffff;
   filter: none;
 }
 
@@ -166,7 +165,7 @@ header h1 {
   font-weight: 600;
 }
 .segmented [aria-pressed="true"] {
-  background: var(--grad);
+  background: var(--accent);
   color: #fff;
 }
 
@@ -205,7 +204,7 @@ header h1 {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   padding: 8px 0;
-  color: var(--teal);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 2px;
@@ -249,7 +248,7 @@ header h1 {
   font-weight: 600;
 }
 .day-num.today {
-  background: var(--pink);
+  background: var(--accent);
   color: #fff;
 }
 
@@ -303,7 +302,8 @@ header h1 {
   letter-spacing: 0;
 }
 .week-head .today b {
-  background: var(--pink);
+  background: var(--accent);
+  color: #fff;
 }
 
 .week-scroll {
@@ -341,7 +341,7 @@ header h1 {
   padding: 4px 8px;
   border-left: 4px solid var(--c);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--c) 30%, #10154f);
+  background: color-mix(in srgb, var(--c) 30%, #ffffff);
   font-size: 12px;
   font-weight: 600;
   overflow: hidden;
@@ -357,7 +357,7 @@ header h1 {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--pink);
+  background: var(--accent);
   pointer-events: none;
 }
 
@@ -376,7 +376,7 @@ header h1 {
   text-align: center;
 }
 .mini-grid span {
-  color: var(--teal);
+  color: var(--muted);
   font-weight: 600;
 }
 .mini-grid button {
@@ -390,10 +390,11 @@ header h1 {
   opacity: 0.4;
 }
 .mini-grid .selected {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(103, 87, 165, 0.18);
 }
 .mini-grid .today {
-  background: var(--pink);
+  background: var(--accent);
+  color: #fff;
 }
 
 /* file size and type information */
@@ -412,7 +413,7 @@ header h1 {
 
 /* file error */
 .dialog-body p.file-error {
-  color: #ff97a2;
+  color: #a3303c;
   font-weight: 600;
 }
 
@@ -424,17 +425,21 @@ header h1 {
   transform: none;
 }
 
+.dialog-body #resolution-error {
+  color: #a3303c;
+}
+
 /* both dialogs (syllabus preview and event details) */
 dialog {
   width: min(720px, 94vw);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 24px;
-  background: #151a5e;
+  background: #ffffff;
   color: var(--text);
 }
 dialog::backdrop {
-  background: rgba(5, 8, 35, 0.7);
+  background: rgba(48, 48, 68, 0.45);
 }
 
 .dialog-body {
@@ -590,7 +595,7 @@ dialog::backdrop {
   animation: alert-in 0.35s ease-out;
 }
 .conflict-alert.danger strong {
-  color: #ff8a95;
+  color: #a3303c;
 }
 .conflict-alert.danger span {
   color: var(--text);
@@ -674,9 +679,9 @@ dialog::backdrop {
   display: grid;
   gap: 10px;
   padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, #c06cff 45%, transparent);
+  border: 1px solid color-mix(in srgb, #c8984a 45%, transparent);
   border-radius: 14px;
-  background: color-mix(in srgb, #c06cff 14%, transparent);
+  background: color-mix(in srgb, #c8984a 14%, transparent);
 }
 .e-mini[hidden] {
   display: none;
@@ -693,7 +698,7 @@ dialog::backdrop {
   gap: 1px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(48, 48, 68, 0.05);
 }
 .e-mini li b {
   font-size: 14px;
@@ -721,9 +726,9 @@ dialog::backdrop {
   display: grid;
   gap: 2px;
   padding: 10px 14px;
-  border-left: 4px solid #c06cff;
+  border-left: 4px solid #c8984a;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(48, 48, 68, 0.05);
 }
 .e-mini-list-preview li b {
   font-size: 14px;
@@ -775,7 +780,7 @@ dialog::backdrop {
 }
 .c-time {
   grid-column: 1;
-  color: #ff8a95;
+  color: #a3303c;
   font-size: 13px;
 }
 .c-arrow {
@@ -796,7 +801,7 @@ dialog::backdrop {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--teal);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -829,7 +834,7 @@ dialog::backdrop {
   padding: 12px 16px;
   border-left: 4px solid var(--c);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--c) 18%, #10154f);
+  background: color-mix(in srgb, var(--c) 18%, #ffffff);
 }
 .c-card small {
   color: var(--muted);
@@ -846,8 +851,8 @@ dialog::backdrop {
   --c: var(--danger);
   background: repeating-linear-gradient(
     -45deg,
-    color-mix(in srgb, var(--danger) 22%, #10154f) 0 8px,
-    color-mix(in srgb, var(--danger) 12%, #10154f) 8px 16px
+    color-mix(in srgb, var(--danger) 22%, #ffffff) 0 8px,
+    color-mix(in srgb, var(--danger) 12%, #ffffff) 8px 16px
   );
 }
 
