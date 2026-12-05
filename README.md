@@ -11,7 +11,7 @@ A web-based calendar and scheduling tool built to help working students automati
 
 ## Operating Instructions
 
-1.  **Semester Setup:** Click **"Upload syllabus"**, choose any PDF up to 10 MB, and click **"Upload"**. Click **"Next"** to review syllabus events (the hardcoded CS 4352 schedule loads). Then click **"Add to calendar"** to add the events to the calendar. Repeat this process by clicking **"Upload work schedule"**.
+1.  **Semester Setup:** Click **"Upload syllabus"**, choose any PDF up to 10 MB, and click **"Upload"**. Click **"Next"** to review syllabus events (the hardcoded CS 4352 schedule loads). Edit and choose which events will be added, then click **"Add to calendar"** to add them to the calendar. Repeat this process by clicking **"Upload work schedule"**.
 2.  **Conflict Checking:** The left sidebar will automatically alert you if there are overlaps between your classes and shifts. Overlapping days will have a red badge with a warning icon. You can click the red **"View conflicts"** button to see the specific details of the double-booking.
 3.  **Last-Minute Handling (Mini-Deadlines):** Click on any assignment deadline (e.g., "DP4 Due"). Click **"Break into mini-deadlines"**. A preview dialog will show you the suggested times for checkpoints. Click **"Confirm & Apply"** to place these checkpoints in your free time and resolve the conflict.
 

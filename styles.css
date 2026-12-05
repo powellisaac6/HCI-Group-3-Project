@@ -485,6 +485,26 @@ dialog::backdrop {
   border-bottom: 1px solid var(--line);
 }
 
+/* review rows editable with checkboxes */
+#s-list li {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#s-list li div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#s-list input:not([type="checkbox"]) {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
 /* the hidden attribute loses to display: grid above, so force it for the two dialog steps */
 .dialog-body[hidden] {
   display: none;

@@ -79,10 +79,12 @@ const UPLOADS = {
     events: () => syllabusEvents(),
     info: (events) =>
       `${SYLLABUS.info} - ${events.filter((e) => e.id.startsWith("syl-class")).length} class sessions`,
-    list: () =>
-      SYLLABUS.deadlines
-        .map(([date, title]) => `<li><b>${title}</b> ${date.slice(5)}</li>`)
-        .join(""),
+    list: (events) => [
+      { name: "All classes", events: events.filter((e) => e.id.startsWith("syl-class")), fields: ["start", "end"] },
+      ...events
+        .filter((e) => e.id.startsWith("syl-due"))
+        .map((e) => ({ name: "Deadline", events: [e], fields: ["title", "date"] })),
+    ],
     done: (events) => {
       const classes = events.filter((e) => e.id.startsWith("syl-class")).length;
       return `${events.length} events added: ${classes} class sessions and ${events.length - classes} deadlines.`;
@@ -98,19 +100,16 @@ const UPLOADS = {
     events: () => workEvents(),
     info: (events) =>
       `${events.length} shifts total: ${events.length - WORK.extra.length} regular shifts (${WORK.weekly.length} shifts per week over the period Aug 25 - Dec 10), and ${WORK.extra.length} one-time picked-up shifts`,
-    list: () =>
-      WORK.weekly
-        .map(
-          (s) =>
-            `<li><b>Every ${DAYS[s.day]}</b> ${formatTime(s.start)} - ${formatTime(s.end)} (${weeklyCount(s)} shifts)</li>`,
-        )
-        .join("") +
-      WORK.extra
-        .map(
-          (s) =>
-            `<li><b>${s.note}</b> ${s.date.slice(5)}, ${formatTime(s.start)} - ${formatTime(s.end)}</li>`,
-        )
-        .join(""),
+    list: (events) => [
+      ...WORK.weekly.map((s) => ({
+        name: `Every ${DAYS[s.day]} (${weeklyCount(s)} shifts)`,
+        events: events.slice(0, -WORK.extra.length).filter((e) => fromKey(e.date).getDay() === s.day),
+        fields: ["start", "end"],
+      })),
+      ...events
+        .slice(-WORK.extra.length)
+        .map((e, i) => ({ name: WORK.extra[i].note, events: [e], fields: ["date", "start", "end"] })),
+    ],
     done: (events) => `${events.length} work shifts added to your calendar.`,
   },
 };
@@ -123,6 +122,8 @@ const weeklyCount = (s) =>
 
 // events from the upload dialog, only saved once the user hits "Add to calendar"
 let pendingEvents = [];
+// a row can contain more than one event (Ex: weekly shifts/classes)
+let pendingRows = [];
 let currentUpload = "syllabus";
 // conflict currently open in the conflicts dialog
 let openConflict = null;
@@ -636,7 +637,9 @@ function openUpload(kind) {
   checkFile();
   $("#s-heading").textContent = upload.heading;
   $("#s-info").textContent = upload.info(pendingEvents);
-  $("#s-list").innerHTML = upload.list();
+  pendingRows = upload.list(pendingEvents);
+  $("#s-list").innerHTML = pendingRows.map(rowHtml).join("");
+  $("#s-error").textContent = "";
   $("#syllabus-dialog").showModal();
 }
 
@@ -664,12 +667,51 @@ function showStep(n) {
   });
 }
 
+// make the checkbox and editable fields into one line
+function rowHtml(row) {
+  const types = { title: "text", date: "date", start: "time", end: "time" };
+  const inputs = row.fields
+    .map(
+      (f) =>
+        `<input type="${types[f]}" name="${f}" value="${escapeHtml(row.events[0][f])}" aria-label="${row.name} ${f}">`,
+    )
+    .join("");
+  return `<li><label><input type="checkbox" checked> ${row.name}</label><div>${inputs}</div></li>`;
+}
+
+// gets events that were checked and applies edits
+function selectedEvents() {
+  const events = [];
+  let error = "";
+  [...$("#s-list").children].forEach((li, i) => {
+    if (!li.querySelector("[type=checkbox]").checked) return;
+    const changes = {};
+    li.querySelectorAll("input[name]").forEach((input) => {
+      changes[input.name] = input.value.trim();
+    });
+    const row = pendingRows[i];
+    const edited = row.events.map((e) => ({ ...e, ...changes }));
+    if (Object.values(changes).includes("")) error ||= `${row.name}: every field must be filled.`;
+    else if (edited[0].end <= edited[0].start) error ||= `${row.name}: start time must be before end time.`;
+    events.push(...edited);
+  });
+  if (!events.length) error ||= "At least one row must be checked to add.";
+  $("#s-error").textContent = error;
+  return error ? null : events;
+}
+
 function confirmUpload() {
   const upload = UPLOADS[currentUpload];
+  const events = selectedEvents();
+  if (!events) return;
+  // if a deadline is moved or wasn't checked, remove its old mini-deadlines
+  const stale = (mini) =>
+    currentUpload === "syllabus" &&
+    !events.some((e) => e.id === mini.parent && e.date === state.events.find((old) => old.id === mini.parent)?.date);
   // drop old events from this document first so re-adding doesn't duplicate them
   state.events = state.events
-    .filter((e) => !e.id.startsWith(upload.prefix))
-    .concat(pendingEvents);
+    .filter((e) => !e.id.startsWith(upload.prefix) && !(e.parent && stale(e)))
+    .concat(events);
   saveEvents();
   render();
 
@@ -681,7 +723,7 @@ function confirmUpload() {
         ? ` ⚠ ${count} conflict${count === 1 ? "" : "s"} found with your other schedule.`
         : " No conflicts found."
       : "";
-  $("#s-done").textContent = upload.done(pendingEvents) + conflictNote;
+  $("#s-done").textContent = upload.done(events) + conflictNote;
   $("#s-view-conflicts").hidden = count === 0;
   showStep(3);
 }
