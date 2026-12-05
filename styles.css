@@ -88,6 +88,7 @@ main {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 
 header {
@@ -212,12 +213,12 @@ header h1 {
   text-transform: uppercase;
 }
 
-/* 7 columns x 6 rows; minmax(0, 1fr) keeps long chips from stretching a row */
+/* 7 columns x 6 rows; rows grow to fit wrapped titles and the view scrolls */
 .month-grid {
-  flex: 1;
+  flex: 1 0 auto;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(6, auto);
   margin: 0 26px 26px;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -230,7 +231,6 @@ header h1 {
   padding: 6px;
   border: solid var(--line);
   border-width: 0 1px 1px 0;
-  overflow: hidden;
 }
 /* days from the previous/next month */
 .cell.outside {
@@ -256,16 +256,14 @@ header h1 {
 /* event pills in the month view; --c is set inline per event */
 .chip {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   margin-bottom: 3px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--c) 25%, transparent);
   font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .chip,
 .week-event {
@@ -275,6 +273,7 @@ header h1 {
   flex: none;
   width: 8px;
   height: 8px;
+  margin-top: 4px;
   border-radius: 50%;
   background: var(--c);
 }
@@ -848,6 +847,22 @@ dialog::backdrop {
     margin-right: 12px;
   }
   .week-event small {
+    display: none;
+  }
+}
+
+/* phones: smaller chips without dots, so words aren't split letter by letter */
+@media (max-width: 600px) {
+  .month-grid .cell {
+    padding: 2px;
+  }
+  .month-grid .chip {
+    display: block;
+    padding: 2px 3px;
+    border-radius: 6px;
+    font-size: 10px;
+  }
+  .month-grid .chip i {
     display: none;
   }
 }
