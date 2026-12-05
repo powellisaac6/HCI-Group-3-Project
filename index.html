@@ -19,6 +19,7 @@
         <div class="uploads">
           <button class="btn" id="upload-syllabus">Upload syllabus</button>
           <button class="btn" id="upload-work">Upload work schedule</button>
+          <p class="upload-note">PDF only, 10 MB max</p>
         </div>
         <!-- conflict summary, filled in by renderConflictAlert() in app.js -->
         <div
@@ -55,13 +56,28 @@
 
     <!-- upload dialog, shared by the syllabus and the work schedule -->
     <dialog id="syllabus-dialog">
+      <!-- file picker -->
+      <div class="dialog-body" id="s-step0">
+        <h2 id="s-pick-title"></h2>
+        <label class="file-pick">
+          Choose your file
+          <input type="file" id="s-input" accept=".pdf,application/pdf" aria-describedby="s-rules s-status" />
+        </label>
+        <p id="s-rules"></p>
+        <p id="s-status" role="status"></p>
+        <div class="actions">
+          <button class="btn" id="s-cancel">Cancel</button>
+          <button class="btn primary" id="s-upload">Upload</button>
+        </div>
+      </div>
+
       <!-- document preview -->
-      <div class="dialog-body" id="s-step1">
+      <div class="dialog-body" id="s-step1" hidden>
         <h2 id="s-title"></h2>
         <p id="s-help"></p>
         <iframe id="s-file" title="Document preview"></iframe>
         <div class="actions">
-          <button class="btn" id="s-cancel">Cancel</button>
+          <button class="btn" id="s-preview-back">Back</button>
           <button class="btn primary" id="s-next">Next</button>
         </div>
       </div>

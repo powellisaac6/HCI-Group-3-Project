@@ -396,6 +396,34 @@ header h1 {
   background: var(--pink);
 }
 
+/* file size and type information */
+.upload-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* file picker */
+.file-pick {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+/* file error */
+.dialog-body p.file-error {
+  color: #ff97a2;
+  font-weight: 600;
+}
+
+/* disabled upload button */
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+}
+
 /* both dialogs (syllabus preview and event details) */
 dialog {
   width: min(720px, 94vw);
@@ -818,6 +846,7 @@ dialog::backdrop {
   }
   .brand,
   .mini,
+  .upload-note,
   .conflict-alert span {
     display: none;
   }

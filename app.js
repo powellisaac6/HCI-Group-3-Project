@@ -55,6 +55,9 @@ const WORK = {
 // set to false if a late shift on a due date shouldn't count as a conflict
 const DEADLINES_CAN_CONFLICT = true;
 
+// max file size to upload
+const MAX_FILE_MB = 10;
+
 // deadlines can be split into checkpoints ("mini-deadlines") that are
 // placed in free time leading up to the due date so nothing collides
 const MINI_COLOR = "#c06cff";
@@ -70,7 +73,9 @@ const UPLOADS = {
     doc: () => SYLLABUS,
     heading: "CS 4352 - Foundations of HCI",
     prefix: "syl-",
-    help: "Review the document below. To see classes and deadlines, click Next. The calendar does not add anything until Add to calendar is clicked. Note: Demo only loads a sample syllabus.",
+    pickTitle: "Upload syllabus",
+    rules: "Format: syllabus should contain the days/times of each class and due dates for each assignment.",
+    help: "Review the document below. To see classes and deadlines, click Next. The calendar does not add anything until Add to calendar is clicked on the next page. Note: Demo only loads a sample syllabus.",
     events: () => syllabusEvents(),
     info: (events) =>
       `${SYLLABUS.info} - ${events.filter((e) => e.id.startsWith("syl-class")).length} class sessions`,
@@ -87,7 +92,9 @@ const UPLOADS = {
     doc: () => WORK,
     heading: WORK.heading,
     prefix: "work-",
-    help: "Review the document below. To see shifts, click Next. The calendar does not add anything until Add to calendar is clicked. Note: Demo only loads a sample work schedule.",
+    pickTitle: "Upload work schedule",
+    rules: "Format: work schedule should contain the days/dates of each shift, plus the start/end times.",
+    help: "Review the document below. To see shifts, click Next. The calendar does not add anything until Add to calendar is clicked on the next page. Note: Demo only loads a sample work schedule.",
     events: () => workEvents(),
     info: (events) =>
       `${events.length} shifts total: ${events.length - WORK.extra.length} regular shifts (${WORK.weekly.length} shifts per week over the period Aug 25 - Dec 10), and ${WORK.extra.length} one-time picked-up shifts`,
@@ -612,25 +619,47 @@ function toggleMiniDeadlines(deadline) {
   render();
 }
 
-// kind is "syllabus" or "work"; both use the same three-step dialog
+// kind is "syllabus" or "work"; both use the same four-step dialog
 function openUpload(kind) {
   currentUpload = kind;
   const upload = UPLOADS[kind];
   pendingEvents = upload.events();
-  // always start on the preview step, even if the dialog was last closed on a later one
-  showStep(1);
+  // always start on the file step, even if the dialog was last closed on a later one
+  showStep(0);
+  $("#s-pick-title").textContent = upload.pickTitle;
   $("#s-file").src = upload.doc().file;
   $("#s-title").textContent = upload.doc().title;
   $("#s-help").textContent = upload.help;
+  $("#s-rules").textContent = `Accepted: PDF (.pdf) only, up to ${MAX_FILE_MB} MB. ${upload.rules}`;
+  // clear last file picked
+  $("#s-input").value = "";
+  checkFile();
   $("#s-heading").textContent = upload.heading;
   $("#s-info").textContent = upload.info(pendingEvents);
   $("#s-list").innerHTML = upload.list();
   $("#syllabus-dialog").showModal();
 }
 
-// the upload dialog is three panels in one <dialog>, only the current one is visible
+// checks file to ensure valid size and file type
+// file uploads but is never actually read, program uses hardcoded data only
+function checkFile() {
+  const file = $("#s-input").files[0];
+  let error = "";
+  if (file && !/\.pdf$/i.test(file.name)) error = "Invalid file type. Choose a .pdf file.";
+  else if (file && file.size === 0) error = "Empty file. Choose another PDF.";
+  else if (file && file.size > MAX_FILE_MB * 1024 * 1024)
+    error = `File exceeds ${MAX_FILE_MB} MB. Choose a smaller PDF.`;
+
+  const status = $("#s-status");
+  status.className = error ? "file-error" : "";
+  status.textContent =
+    error || (file ? `Selected: ${file.name}. Demo note: sample data is used instead of this file.` : "");
+  $("#s-upload").disabled = !file || Boolean(error);
+}
+
+// the upload dialog is four panels in one <dialog>, only the current one is visible
 function showStep(n) {
-  [1, 2, 3].forEach((i) => {
+  [0, 1, 2, 3].forEach((i) => {
     $("#s-step" + i).hidden = i !== n;
   });
 }
@@ -819,6 +848,9 @@ $("#view-week").onclick = () => setView("week");
 
 $("#upload-syllabus").onclick = () => openUpload("syllabus");
 $("#upload-work").onclick = () => openUpload("work");
+$("#s-input").onchange = checkFile;
+$("#s-upload").onclick = () => showStep(1);
+$("#s-preview-back").onclick = () => showStep(0);
 $("#s-next").onclick = () => showStep(2);
 $("#s-back").onclick = () => showStep(1);
 $("#s-confirm").onclick = confirmUpload;
