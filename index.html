@@ -19,6 +19,7 @@
         <div class="uploads">
           <button class="btn" id="upload-syllabus">Upload syllabus</button>
           <button class="btn" id="upload-work">Upload work schedule</button>
+          <p class="upload-note">PDF only, 10 MB max</p>
         </div>
         <!-- conflict summary, filled in by renderConflictAlert() in app.js -->
         <div
@@ -42,19 +43,31 @@
             <button id="view-week" aria-pressed="false">Week</button>
           </div>
         </header>
+        <ul class="legend" aria-label="Color key">
+          <li><i style="--c: #9181d1"></i>Class</li>
+          <li><i style="--c: #d9849c"></i>Deadline</li>
+          <li><i style="--c: #76a586"></i>Work shift</li>
+          <li><i style="--c: #c8984a"></i>Mini-deadline</li>
+          <li><i style="--c: #c0434f"></i>⚠ Conflict</li>
+        </ul>
         <div id="view"></div>
       </main>
     </div>
 
     <!-- upload dialog, shared by the syllabus and the work schedule -->
     <dialog id="syllabus-dialog">
-      <!-- document preview -->
-      <div class="dialog-body" id="s-step1">
-        <h2 id="s-title"></h2>
-        <iframe id="s-file" title="Document preview"></iframe>
+      <!-- file picker -->
+      <div class="dialog-body" id="s-step0">
+        <h2 id="s-pick-title"></h2>
+        <label class="file-pick">
+          Choose your file
+          <input type="file" id="s-input" accept=".pdf,application/pdf" aria-describedby="s-rules s-status" />
+        </label>
+        <p id="s-rules"></p>
+        <p id="s-status" role="status"></p>
         <div class="actions">
           <button class="btn" id="s-cancel">Cancel</button>
-          <button class="btn primary" id="s-next">Next</button>
+          <button class="btn primary" id="s-upload">Upload</button>
         </div>
       </div>
 
@@ -62,7 +75,15 @@
       <div class="dialog-body" id="s-step2" hidden>
         <h2 id="s-heading"></h2>
         <p id="s-info"></p>
-        <ul id="s-list"></ul>
+        <p id="s-help"></p>
+        <!-- document and events on same page -->
+        <div class="compare">
+          <iframe id="s-compare" title="Original document"></iframe>
+          <p>Edit an event, or uncheck it to leave it off the calendar.</p>
+          <ul id="s-list"></ul>
+        </div>
+        <p id="s-error" class="file-error" role="alert"></p>
+        <p>The calendar does not add anything until Add to calendar is clicked.</p>
         <div class="actions">
           <button class="btn" id="s-back">Back</button>
           <button class="btn primary" id="s-confirm">Add to calendar</button>

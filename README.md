@@ -11,13 +11,13 @@ A web-based calendar and scheduling tool built to help working students automati
 
 ## Operating Instructions
 
-1.  **Semester Setup:** Click **"Upload syllabus"** to load the hardcoded CS 4352 schedule. Click **"Next"**, then **"Add to calendar"**. Repeat this process by clicking **"Upload work schedule"**.
+1.  **Semester Setup:** Click **"Upload syllabus"**, choose any PDF up to 10 MB, and click **"Upload"** (the hardcoded CS 4352 schedule loads). Compare the syllabus with the events found, edit them, and choose which ones will be added to the calendar, then click **"Add to calendar"** to finish. Repeat this process by clicking **"Upload work schedule"**.s
 2.  **Conflict Checking:** The left sidebar will automatically alert you if there are overlaps between your classes and shifts. Overlapping days will have a red badge with a warning icon. You can click the red **"View conflicts"** button to see the specific details of the double-booking.
 3.  **Last-Minute Handling (Mini-Deadlines):** Click on any assignment deadline (e.g., "DP4 Due"). Click **"Break into mini-deadlines"**. A preview dialog will show you the suggested times for checkpoints. Click **"Confirm & Apply"** to place these checkpoints in your free time and resolve the conflict.
 
 ## Implementation Limitations
 
-*   **Document Upload:** The site does not actually scan uploaded PDFs. The upload buttons simulate the process using hardcoded data matching the provided sample syllabus and work schedule.
+*   **Document Upload:** The site's uploader accepts PDFs that are 10 MB or under. It does not actually scan uploaded PDFs. The upload buttons simulate the process using hardcoded data matching the provided sample syllabus and work schedule. 
 *   **Mini-Deadlines:** The site schedules checkpoints between 9 AM and 10 PM in 1-hour blocks. If no free time is found within the 4 days prior to the deadline, it will skip generating a checkpoint.
 
 ## Technologies Used
