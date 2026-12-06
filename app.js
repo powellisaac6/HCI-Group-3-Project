@@ -75,7 +75,7 @@ const UPLOADS = {
     prefix: "syl-",
     pickTitle: "Upload syllabus",
     rules: "Format: syllabus should contain the days/times of each class and due dates for each assignment.",
-    help: "Review the document below. To see classes and deadlines, click Next. The calendar does not add anything until Add to calendar is clicked on the next page. Note: Demo only loads a sample syllabus.",
+    help: "Review the document below. Note: The demo only loads a sample syllabus.",
     events: () => syllabusEvents(),
     info: (events) =>
       `${SYLLABUS.info} - ${events.filter((e) => e.id.startsWith("syl-class")).length} class sessions`,
@@ -96,7 +96,7 @@ const UPLOADS = {
     prefix: "work-",
     pickTitle: "Upload work schedule",
     rules: "Format: work schedule should contain the days/dates of each shift, plus the start/end times.",
-    help: "Review the document below. To see shifts, click Next. The calendar does not add anything until Add to calendar is clicked on the next page. Note: Demo only loads a sample work schedule.",
+    help: "Review the document below. Note: The demo only loads a sample work schedule.",
     events: () => workEvents(),
     info: (events) =>
       `${events.length} shifts total: ${events.length - WORK.extra.length} regular shifts (${WORK.weekly.length} shifts per week over the period Aug 25 - Dec 10), and ${WORK.extra.length} one-time picked-up shifts`,
@@ -620,7 +620,7 @@ function toggleMiniDeadlines(deadline) {
   render();
 }
 
-// kind is "syllabus" or "work"; both use the same four-step dialog
+// kind is "syllabus" or "work"; both use the same three-step dialog
 function openUpload(kind) {
   currentUpload = kind;
   const upload = UPLOADS[kind];
@@ -628,8 +628,8 @@ function openUpload(kind) {
   // always start on the file step, even if the dialog was last closed on a later one
   showStep(0);
   $("#s-pick-title").textContent = upload.pickTitle;
-  $("#s-file").src = upload.doc().file;
-  $("#s-title").textContent = upload.doc().title;
+  // view document above events
+  $("#s-compare").src = upload.doc().file;
   $("#s-help").textContent = upload.help;
   $("#s-rules").textContent = `Accepted: PDF (.pdf) only, up to ${MAX_FILE_MB} MB. ${upload.rules}`;
   // clear last file picked
@@ -660,9 +660,9 @@ function checkFile() {
   $("#s-upload").disabled = !file || Boolean(error);
 }
 
-// the upload dialog is four panels in one <dialog>, only the current one is visible
+// the upload dialog is three panels in one <dialog>, only the current one is visible
 function showStep(n) {
-  [0, 1, 2, 3].forEach((i) => {
+  [0, 2, 3].forEach((i) => {
     $("#s-step" + i).hidden = i !== n;
   });
 }
@@ -891,10 +891,8 @@ $("#view-week").onclick = () => setView("week");
 $("#upload-syllabus").onclick = () => openUpload("syllabus");
 $("#upload-work").onclick = () => openUpload("work");
 $("#s-input").onchange = checkFile;
-$("#s-upload").onclick = () => showStep(1);
-$("#s-preview-back").onclick = () => showStep(0);
-$("#s-next").onclick = () => showStep(2);
-$("#s-back").onclick = () => showStep(1);
+$("#s-upload").onclick = () => showStep(2);
+$("#s-back").onclick = () => showStep(0);
 $("#s-confirm").onclick = confirmUpload;
 $("#s-finish").onclick = () => $("#syllabus-dialog").close();
 $("#s-cancel").onclick = () => $("#syllabus-dialog").close();

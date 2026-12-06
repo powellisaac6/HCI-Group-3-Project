@@ -461,13 +461,6 @@ dialog::backdrop {
   border-radius: 50%;
   background: var(--c);
 }
-#s-file {
-  width: 100%;
-  height: 300px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-}
 .dialog-body h2 {
   margin: 0;
   font-size: 22px;
@@ -518,6 +511,18 @@ dialog::backdrop {
 /* step 2 has the whole dialog to itself now, so the deadline list can be taller */
 #s-step2 #s-list {
   max-height: 300px;
+}
+
+/* document and events on the same page for comparison */
+#syllabus-dialog:has(#s-step2:not([hidden])) {
+  width: min(760px, 94vw);
+}
+#s-compare {
+  width: 100%;
+  height: 200px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
 }
 
 /* step 3: smaller, centered dialog with a teal check on top */

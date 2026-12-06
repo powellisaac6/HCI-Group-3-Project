@@ -71,24 +71,19 @@
         </div>
       </div>
 
-      <!-- document preview -->
-      <div class="dialog-body" id="s-step1" hidden>
-        <h2 id="s-title"></h2>
-        <p id="s-help"></p>
-        <iframe id="s-file" title="Document preview"></iframe>
-        <div class="actions">
-          <button class="btn" id="s-preview-back">Back</button>
-          <button class="btn primary" id="s-next">Next</button>
-        </div>
-      </div>
-
       <!-- events found in the document -->
       <div class="dialog-body" id="s-step2" hidden>
         <h2 id="s-heading"></h2>
         <p id="s-info"></p>
-        <p>Edit an event, or uncheck it to leave it off the calendar.</p>
-        <ul id="s-list"></ul>
+        <p id="s-help"></p>
+        <!-- document and events on same page -->
+        <div class="compare">
+          <iframe id="s-compare" title="Original document"></iframe>
+          <p>Edit an event, or uncheck it to leave it off the calendar.</p>
+          <ul id="s-list"></ul>
+        </div>
         <p id="s-error" class="file-error" role="alert"></p>
+        <p>The calendar does not add anything until Add to calendar is clicked.</p>
         <div class="actions">
           <button class="btn" id="s-back">Back</button>
           <button class="btn primary" id="s-confirm">Add to calendar</button>

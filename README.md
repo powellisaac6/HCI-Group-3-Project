@@ -7,11 +7,11 @@ A web-based calendar and scheduling tool built to help working students automati
 *   **Test User ID/Password:** None required. The app relies on browser `localStorage` to save your calendar data and requires no login.
 *   **How to Run:**
     *   **Live Version:** Visit the hosted GitHub Pages link: https://powellisaac6.github.io/HCI-Group-3-Project/
-    *   **Local Version:** Clone the repository and simply double-click `index.html` to open it in your web browser.
+    *   **Local Version:** Clone the repository and simply double-click `index.html` to open it in your web browser. 
 
 ## Operating Instructions
 
-1.  **Semester Setup:** Click **"Upload syllabus"**, choose any PDF up to 10 MB, and click **"Upload"**. Click **"Next"** to review syllabus events (the hardcoded CS 4352 schedule loads). Edit and choose which events will be added, then click **"Add to calendar"** to add them to the calendar. Repeat this process by clicking **"Upload work schedule"**.
+1.  **Semester Setup:** Click **"Upload syllabus"**, choose any PDF up to 10 MB, and click **"Upload"** (the hardcoded CS 4352 schedule loads). Compare the syllabus with the events found, edit them, and choose which ones will be added to the calendar, then click **"Add to calendar"** to finish. Repeat this process by clicking **"Upload work schedule"**.s
 2.  **Conflict Checking:** The left sidebar will automatically alert you if there are overlaps between your classes and shifts. Overlapping days will have a red badge with a warning icon. You can click the red **"View conflicts"** button to see the specific details of the double-booking.
 3.  **Last-Minute Handling (Mini-Deadlines):** Click on any assignment deadline (e.g., "DP4 Due"). Click **"Break into mini-deadlines"**. A preview dialog will show you the suggested times for checkpoints. Click **"Confirm & Apply"** to place these checkpoints in your free time and resolve the conflict.
 
