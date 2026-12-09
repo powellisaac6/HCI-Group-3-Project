@@ -87,7 +87,7 @@
   }
   $("resolution-cancel").onclick = () => dialog.close();
 
-  $("resolution-form").onsubmit = (event) => {
+  $("resolution-form").onsubmit = async (event) => {
     event.preventDefault();
     const shift = getShift();
     if (!shift) return showError("Shift not found. Reopen the conflict and try again.");
@@ -114,9 +114,15 @@
       return showError(`That time overlaps ${overlap.title} (${formatTime(overlap.start)} – ${formatTime(overlap.end)}).`);
     }
 
-    movedShift = { ...shift, date, start, end: addMinutes(start, length) };
+    const end = addMinutes(start, length);
+    if (!await window.eventManagement.confirm(
+      "Confirm shift change?",
+      `Before: ${formatLongDate(shift.date)}, ${formatTime(shift.start)} – ${formatTime(shift.end)}\n\nAfter: ${formatLongDate(date)}, ${formatTime(start)} – ${formatTime(end)}\n\nThis changes only your personal calendar. Confirm with your employer.`,
+      "Apply shift change",
+    )) return;
+    movedShift = { ...shift, date, start, end };
     state.events = state.events.map((e) => e.id === shift.id ? movedShift : e);
-    saveEvents();
+    saveEvents("Shift rescheduled.");
     render();
 
     $("resolution-success-message").textContent =

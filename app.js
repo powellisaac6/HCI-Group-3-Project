@@ -167,7 +167,8 @@ function loadEvents() {
 }
 
 // localStorage can throw (private mode, full quota), not worth crashing over
-function saveEvents() {
+function saveEvents(message) {
+  window.eventManagement?.record(message);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.events));
   } catch {}
@@ -215,7 +216,7 @@ const addMinutes = (t, mins) => {
 // "13:30" -> "1:30pm", drops the minutes when it's on the hour
 function formatTime(t) {
   const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}${m ? ":" + pad(m) : ""}${h < 12 ? "am" : "pm"}`;
+  return `${h % 12 || 12}${m ? ":" + pad(m) : ""}${h % 24 < 12 ? "am" : "pm"}`;
 }
 
 // titles go into innerHTML below, so escape them
@@ -356,7 +357,7 @@ function renderMonth() {
     const dayConflicts = conflictsOn(key).length;
     const conflictClass = dayConflicts ? " has-conflict" : "";
 
-    html += `<div class="cell${outside}${conflictClass}" aria-label="${label}${dayConflicts ? ", has a conflict" : ""}">`;
+    html += `<div class="cell${outside}${conflictClass}" data-date="${key}" aria-label="${label}${dayConflicts ? ", has a conflict" : ""}">`;
     html += `<span class="day-num${key === today ? " today" : ""}">${day.getDate()}</span>`;
     // red badge on days with an overlap; clicking it opens that conflict
     if (dayConflicts)
@@ -374,7 +375,7 @@ function renderMonth() {
 function chipHtml(e) {
   const conflict = conflictsFor(e.id).length > 0;
   return (
-    `<div class="chip${conflict ? " conflict" : ""}" data-id="${e.id}" style="--c:${e.color}">` +
+    `<div class="chip${conflict ? " conflict" : ""}" data-id="${e.id}" draggable="true" role="button" tabindex="0" style="--c:${e.color}">` +
     `<i></i>${conflict ? "⚠ " : ""}${formatTime(e.start)} ${escapeHtml(e.title)}</div>`
   );
 }
@@ -401,7 +402,7 @@ function renderWeek() {
 
   for (let i = 0; i < 7; i++) {
     const key = toKey(addDays(weekStart, i));
-    html += `<div class="day-col">${dayColumnHtml(key, key === today)}</div>`;
+    html += `<div class="day-col" data-date="${key}">${dayColumnHtml(key, key === today)}</div>`;
   }
 
   $("#view").innerHTML = html + "</div>";
@@ -448,7 +449,7 @@ function dayColumnHtml(key, isToday) {
       );
       const conflict = conflictsFor(e.id).length > 0;
       return (
-        `<div class="week-event${conflict ? " conflict" : ""}" data-id="${e.id}" ` +
+        `<div class="week-event${conflict ? " conflict" : ""}" data-id="${e.id}" draggable="true" role="button" tabindex="0" ` +
         `style="--c:${e.color};top:${top}px;height:${height}px;left:${lanes[i] * width}%;width:${width}%">` +
         `${conflict ? "⚠ " : ""}${escapeHtml(e.title)}<small>${formatTime(e.start)} - ${formatTime(e.end)}</small></div>`
       );
@@ -700,7 +701,7 @@ function selectedEvents() {
   return error ? null : events;
 }
 
-function confirmUpload() {
+async function confirmUpload() {
   const upload = UPLOADS[currentUpload];
   const events = selectedEvents();
   if (!events) return;
@@ -709,10 +710,14 @@ function confirmUpload() {
     currentUpload === "syllabus" &&
     !events.some((e) => e.id === mini.parent && e.date === state.events.find((old) => old.id === mini.parent)?.date);
   // drop old events from this document first so re-adding doesn't duplicate them
-  state.events = state.events
-    .filter((e) => !e.id.startsWith(upload.prefix) && !(e.parent && stale(e)))
-    .concat(events);
-  saveEvents();
+  const replaced = state.events.filter((e) => e.id.startsWith(upload.prefix) || (e.parent && stale(e)));
+  if (replaced.length && !await window.eventManagement.confirm(
+    "Replace existing schedule?",
+    `${replaced.length} existing event(s), including any affected checkpoints, will be replaced or removed. ${events.length} reviewed event(s) will be added.\n\nOther events will stay on your calendar. You can undo this change.`,
+    "Replace schedule", true, replaced,
+  )) return;
+  state.events = state.events.filter((e) => !replaced.includes(e)).concat(events);
+  saveEvents(replaced.length ? "Schedule replaced." : "Schedule added.");
   render();
 
   // don't close yet, step 3 tells the user it worked (and whether it caused conflicts)
@@ -857,9 +862,15 @@ function showConflictInCalendar() {
   );
 }
 
-function resetCalendar() {
+async function resetCalendar() {
+  if (!state.events.length) return;
+  if (!await window.eventManagement.confirm(
+    "Clear calendar?",
+    `All ${state.events.length} events will be removed, including classes, shifts, deadlines and checkpoints. You can undo this change.`,
+    "Clear calendar", true, state.events,
+  )) return;
   state.events = [];
-  saveEvents();
+  saveEvents("Calendar cleared.");
   render();
 }
 
@@ -944,16 +955,20 @@ $("#view").onclick = (e) => {
 
 $("#e-close").onclick = () => $("#event-dialog").close();
 
-$("#e-mini-toggle").onclick = () => {
+$("#e-mini-toggle").onclick = async () => {
   const e = state.events.find((ev) => ev.id === openEventId);
   if (!e) return;
 
   const existingMinis = state.events.filter((ev) => ev.parent === e.id);
 
   if (existingMinis.length) {
-    // If they already exist, remove them immediately
+    if (!await window.eventManagement.confirm(
+      "Remove checkpoints?",
+      `Remove ${existingMinis.length} checkpoint(s) for ${e.title}? The assignment itself will stay on the calendar.`,
+      "Remove checkpoints", true, existingMinis,
+    )) return;
     state.events = state.events.filter((ev) => ev.parent !== e.id);
-    saveEvents();
+    saveEvents("Checkpoints removed.");
     $("#event-dialog").close();
     render();
   } else {
@@ -988,7 +1003,7 @@ $("#e-preview-confirm").onclick = () => {
   // Add the proposed events to the calendar
   state.events = state.events.concat(previewMiniEvents);
   previewMiniEvents = [];
-  saveEvents();
+  saveEvents("Checkpoints added.");
   $("#event-dialog").close();
   render();
 };
