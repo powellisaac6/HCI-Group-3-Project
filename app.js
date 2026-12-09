@@ -182,7 +182,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // date is whatever day/week/month we're looking at, not necessarily today
 const state = {
-  view: "month",
+  view: "week",
   date: startOfDay(new Date()),
   events: loadEvents(),
   conflicts: [],
@@ -371,6 +371,7 @@ function render() {
   renderConflictAlert();
   renderDueAlert();
   renderUpcoming();
+  window.calendarNavigation.sync();
 }
 
 // sidebar card: tells the user whether anything overlaps, and how to see it
@@ -536,15 +537,17 @@ function renderWeek() {
   }
 
   $("#view").innerHTML = html + "</div>";
-  // start scrolled to around 7:30am instead of midnight
-  $("#week-scroll").scrollTop = 7.5 * HOUR_HEIGHT;
+  window.calendarNavigation.focusWeek(weekStart, weekEnd);
 }
 
-// weeks that straddle two months get both names, e.g. "Oct - Nov 2026"
+// Show the actual week range, including weeks spanning months or years.
 function weekTitle(start, end) {
+  const month = (d) => MONTHS[d.getMonth()].slice(0, 3);
+  if (start.getFullYear() !== end.getFullYear())
+    return `${month(start)} ${start.getDate()}, ${start.getFullYear()} – ${month(end)} ${end.getDate()}, ${end.getFullYear()}`;
   if (start.getMonth() === end.getMonth())
-    return `${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
-  return `${MONTHS[start.getMonth()].slice(0, 3)} - ${MONTHS[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`;
+    return `${month(start)} ${start.getDate()}–${end.getDate()}, ${end.getFullYear()}`;
+  return `${month(start)} ${start.getDate()} – ${month(end)} ${end.getDate()}, ${end.getFullYear()}`;
 }
 
 function dayColumnHtml(key, isToday) {
@@ -1022,14 +1025,14 @@ function openEvent(id) {
   }
 
   // deadlines can be split into checkpoints; show what already exists
-  const isDeadline = e.id.startsWith("syl-due-");
+  const deadline = isDeadline(e);
   const minis = state.events
     .filter((ev) => ev.parent === e.id)
     .sort(
       (a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start),
     );
-  $("#e-mini").hidden = !isDeadline;
-  if (isDeadline) {
+  $("#e-mini").hidden = !deadline;
+  if (deadline) {
     $("#e-mini-text").textContent = minis.length
       ? "Checkpoints leading up to this deadline:"
       : "Split this deadline into checkpoints placed in your free time.";

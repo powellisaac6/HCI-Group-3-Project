@@ -19,6 +19,10 @@
           <label>New date <input id="resolution-date" type="date" required></label>
           <label>New start time <input id="resolution-start" type="time" required></label>
           <p id="resolution-preview" aria-live="polite"></p>
+          <section class="resolution-commitments" aria-labelledby="resolution-commitments-title">
+            <h3 id="resolution-commitments-title">Daily commitments</h3>
+            <ul id="resolution-commitments-list"></ul>
+          </section>
           <p id="resolution-error" role="alert" hidden></p>
           <p class="resolution-note">This only updates your calendar. Confirm changes with your employer.</p>
           <div class="actions">
@@ -57,7 +61,12 @@
   function updatePreview() {
     const shift = getShift();
     const start = $("resolution-start").value;
-    if (!shift || !start || !$("resolution-date").value) return;
+    const date = $("resolution-date").value;
+    window.calendarNavigation.renderCommitments(shift, date, start);
+    if (!shift || !start || !date) {
+      $("resolution-preview").textContent = "";
+      return;
+    }
     const length = duration(shift);
     const end = toMinutes(start) + length;
     $("resolution-preview").textContent =
@@ -107,7 +116,7 @@
 
     // Check every other event, not just the original conflict.
     const overlap = state.events.find((e) =>
-      e.id !== shift.id && e.date === date &&
+      e.id !== shift.id && e.date === date && !isDeadline(e) &&
       startMinutes < toMinutes(e.end) && endMinutes > toMinutes(e.start),
     );
     if (overlap) {
@@ -123,7 +132,7 @@
     movedShift = { ...shift, date, start, end };
     state.events = state.events.map((e) => e.id === shift.id ? movedShift : e);
     saveEvents("Shift rescheduled.");
-    render();
+    window.calendarNavigation.focusShift(movedShift);
 
     $("resolution-success-message").textContent =
       `Your shift was moved to ${formatLongDate(date)}, ` +
@@ -140,11 +149,7 @@
   $("resolution-calendar").onclick = () => {
     if (!movedShift) return;
     success.close();
-    state.date = fromKey(movedShift.date);
-    setView("week");
-    $("week-scroll").scrollTop = Math.max(
-      0, (toMinutes(movedShift.start) / 60 - 1.5) * HOUR_HEIGHT,
-    );
+    window.calendarNavigation.focusShift(movedShift);
   };
   for (const box of [dialog, success]) {
     box.onclick = (e) => { if (e.target === box) box.close(); };
