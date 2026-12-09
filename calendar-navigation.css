@@ -1,0 +1,58 @@
+/* Section 1: date selection, focus, and the rescheduling day preview. */
+.nav-date-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.nav-date-picker input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--panel);
+  font: inherit;
+}
+.nav-date-picker input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.nav-month-view { touch-action: pan-y pinch-zoom; }
+.cell.nav-selected-day,
+.day-col.nav-selected-day {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#resolution-dialog { max-height: 90vh; overflow-y: auto; }
+.resolution-commitments {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.resolution-commitments h3 { font-size: 14px; margin: 0 0 6px; }
+#resolution-commitments-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 5px;
+  max-height: 165px;
+  overflow-y: auto;
+}
+#resolution-commitments-list li {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#resolution-commitments-list small { display: block; }
+#resolution-commitments-list .nav-proposed { border-left: 3px solid var(--teal); }
+#resolution-commitments-list .nav-overlap { border-left: 3px solid #c0434f; }
+@media (max-width: 600px) {
+  .nav-date-picker { flex-wrap: wrap; }
+}
