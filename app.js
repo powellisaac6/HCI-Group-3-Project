@@ -52,8 +52,6 @@ const WORK = {
     },
   ],
 };
-// set to false if a late shift on a due date shouldn't count as a conflict
-const DEADLINES_CAN_CONFLICT = true;
 
 // max file size to upload
 const MAX_FILE_MB = 10;
@@ -61,11 +59,29 @@ const MAX_FILE_MB = 10;
 // deadlines can be split into checkpoints ("mini-deadlines") that are
 // placed in free time leading up to the due date so nothing collides
 const MINI_COLOR = "#c8984a";
-const MINI_STEPS = [
-  { label: "Outline", daysBefore: 7 },
-  { label: "Draft", daysBefore: 4 },
-  { label: "Review", daysBefore: 1 },
+
+// priority levels shared by every event and checkpoint
+const PRIORITIES = {
+  high: { label: "High", rank: 0 },
+  medium: { label: "Medium", rank: 1 },
+  low: { label: "Low", rank: 2 },
+};
+const DEFAULT_PRIORITY = "medium";
+const priorityOf = (e) =>
+  e && PRIORITIES[e.priority] ? e.priority : DEFAULT_PRIORITY;
+
+// checkpoints suggested for a deadline, in order; the first N are used
+const MINI_LABELS = [
+  "Outline",
+  "Draft",
+  "Review",
+  "Polish",
+  "Rehearse",
+  "Final check",
 ];
+const MINI_SPAN_DAYS = 7; // checkpoints are spread over at most this many days
+const DEFAULT_CHECKPOINTS = 3;
+const MAX_CHECKPOINTS = 6;
 
 // the two upload flows share one dialog; each one fills in these pieces
 const UPLOADS = {
@@ -74,16 +90,25 @@ const UPLOADS = {
     heading: "CS 4352 - Foundations of HCI",
     prefix: "syl-",
     pickTitle: "Upload syllabus",
-    rules: "Format: syllabus should contain the days/times of each class and due dates for each assignment.",
+    rules:
+      "Format: syllabus should contain the days/times of each class and due dates for each assignment.",
     help: "Review the document below. Note: The demo only loads a sample syllabus.",
     events: () => syllabusEvents(),
     info: (events) =>
       `${SYLLABUS.info} - ${events.filter((e) => e.id.startsWith("syl-class")).length} class sessions`,
     list: (events) => [
-      { name: "All classes", events: events.filter((e) => e.id.startsWith("syl-class")), fields: ["start", "end"] },
+      {
+        name: "All classes",
+        events: events.filter((e) => e.id.startsWith("syl-class")),
+        fields: ["start", "end"],
+      },
       ...events
         .filter((e) => e.id.startsWith("syl-due"))
-        .map((e) => ({ name: "Deadline", events: [e], fields: ["title", "date"] })),
+        .map((e) => ({
+          name: "Deadline",
+          events: [e],
+          fields: ["title", "date"],
+        })),
     ],
     done: (events) => {
       const classes = events.filter((e) => e.id.startsWith("syl-class")).length;
@@ -95,7 +120,8 @@ const UPLOADS = {
     heading: WORK.heading,
     prefix: "work-",
     pickTitle: "Upload work schedule",
-    rules: "Format: work schedule should contain the days/dates of each shift, plus the start/end times.",
+    rules:
+      "Format: work schedule should contain the days/dates of each shift, plus the start/end times.",
     help: "Review the document below. Note: The demo only loads a sample work schedule.",
     events: () => workEvents(),
     info: (events) =>
@@ -103,12 +129,16 @@ const UPLOADS = {
     list: (events) => [
       ...WORK.weekly.map((s) => ({
         name: `Every ${DAYS[s.day]} (${weeklyCount(s)} shifts)`,
-        events: events.slice(0, -WORK.extra.length).filter((e) => fromKey(e.date).getDay() === s.day),
+        events: events
+          .slice(0, -WORK.extra.length)
+          .filter((e) => fromKey(e.date).getDay() === s.day),
         fields: ["start", "end"],
       })),
-      ...events
-        .slice(-WORK.extra.length)
-        .map((e, i) => ({ name: WORK.extra[i].note, events: [e], fields: ["date", "start", "end"] })),
+      ...events.slice(-WORK.extra.length).map((e, i) => ({
+        name: WORK.extra[i].note,
+        events: [e],
+        fields: ["date", "start", "end"],
+      })),
     ],
     done: (events) => `${events.length} work shifts added to your calendar.`,
   },
@@ -117,7 +147,10 @@ const UPLOADS = {
 // counts the number of times one shift repeats in a semester
 const weeklyCount = (s) =>
   workEvents().filter(
-    (e) => fromKey(e.date).getDay() === s.day && e.start === s.start && e.end === s.end,
+    (e) =>
+      fromKey(e.date).getDay() === s.day &&
+      e.start === s.start &&
+      e.end === s.end,
   ).length;
 
 // events from the upload dialog, only saved once the user hits "Add to calendar"
@@ -153,6 +186,7 @@ const state = {
   date: startOfDay(new Date()),
   events: loadEvents(),
   conflicts: [],
+  dueWarnings: [],
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -201,6 +235,12 @@ function fromKey(key) {
   return new Date(y, m - 1, d);
 }
 
+// "now" helpers used to keep past items out of the way
+const todayKey = () => toKey(new Date());
+const isPastKey = (key) => key < todayKey();
+const daysUntil = (key) =>
+  Math.round((fromKey(key) - startOfDay(new Date())) / 86400000);
+
 // "13:30" -> minutes since midnight
 const toMinutes = (t) => {
   const [h, m] = t.split(":").map(Number);
@@ -238,9 +278,10 @@ function eventsOn(key) {
 const isWork = (e) => e.id.startsWith("work-");
 // mini-deadlines belong to a deadline, so they count as school work too
 const isMini = (e) => Boolean(e.parent);
+// due dates are point-in-time reminders, not blocks of time
+const isDeadline = (e) => Boolean(e.due) || e.id.startsWith("syl-due-");
 const isSchool = (e) =>
-  (e.id.startsWith("syl-") || isMini(e)) &&
-  (DEADLINES_CAN_CONFLICT || !e.id.startsWith("syl-due"));
+  (e.id.startsWith("syl-") || isMini(e)) && !isDeadline(e);
 
 // a conflict is a school event and a work shift on the same day whose times overlap
 function findConflicts(events) {
@@ -266,9 +307,29 @@ function findConflicts(events) {
     });
   });
 
-  return conflicts.sort(
-    (a, b) => a.date.localeCompare(b.date) || a.start - b.start,
-  );
+  // past conflicts are no longer actionable, so they are hidden
+  return conflicts
+    .filter((c) => c.date >= todayKey())
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+}
+
+// soft warnings: a deadline landing on a day that already has a work shift
+function findDueWarnings(events) {
+  const warnings = [];
+  const today = todayKey();
+  const work = events.filter(isWork);
+  events.filter(isDeadline).forEach((d) => {
+    work.forEach((w) => {
+      if (w.date !== d.date || d.date < today) return;
+      warnings.push({
+        id: `${d.id}|${w.id}`,
+        date: d.date,
+        deadline: d,
+        work: w,
+      });
+    });
+  });
+  return warnings.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 const conflictsOn = (key) => state.conflicts.filter((c) => c.date === key);
@@ -302,11 +363,14 @@ function render() {
 
   // recompute every render so conflicts always match what's on the calendar
   state.conflicts = findConflicts(state.events);
+  state.dueWarnings = findDueWarnings(state.events);
 
   if (state.view === "month") renderMonth();
   else renderWeek();
   renderMini();
   renderConflictAlert();
+  renderDueAlert();
+  renderUpcoming();
 }
 
 // sidebar card: tells the user whether anything overlaps, and how to see it
@@ -333,6 +397,68 @@ function renderConflictAlert() {
       `<span>First: ${formatShortDate(next.date)}, ${escapeHtml(next.school.title)}</span>` +
       `<button class="btn danger" id="view-conflicts">View conflicts</button>`;
   }
+}
+
+// sidebar card: due dates that share a day with a shift (soft warning only)
+function renderDueAlert() {
+  const box = $("#due-alert");
+  const list = state.dueWarnings;
+  if (!list.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  box.className = "conflict-alert warn";
+  const shown = list.slice(0, 3);
+  box.innerHTML =
+    `<strong>⚠ ${list.length} deadline${list.length === 1 ? "" : "s"} on work days</strong>` +
+    shown
+      .map(
+        (w) =>
+          `<span>${escapeHtml(w.deadline.title)} — ${formatShortDate(w.date)}, shift ${formatTime(w.work.start)} - ${formatTime(w.work.end)}</span>`,
+      )
+      .join("") +
+    (list.length > shown.length
+      ? `<span>…and ${list.length - shown.length} more. Plan checkpoints early.</span>`
+      : "");
+}
+
+// sidebar card: surfaces the next deadlines and the checkpoint feature
+function renderUpcoming() {
+  const box = $("#upcoming");
+  const today = todayKey();
+  const deadlines = state.events
+    .filter((e) => isDeadline(e) && e.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 3);
+
+  if (!deadlines.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+
+  box.hidden = false;
+  box.innerHTML =
+    `<h2>Upcoming deadlines</h2>` +
+    deadlines
+      .map((d) => {
+        const minis = state.events.filter((e) => e.parent === d.id).length;
+        const days = daysUntil(d.date);
+        const when =
+          days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+        const prio = priorityOf(d);
+        return (
+          `<button class="up-item" data-deadline="${d.id}">` +
+          `<span class="up-top"><b>${escapeHtml(d.title)}</b>` +
+          `<i class="prio-pill ${prio}">${PRIORITIES[prio].label}</i></span>` +
+          `<small>${formatShortDate(d.date)} · ${when}</small>` +
+          `<span class="up-mini">${minis ? `${minis} checkpoint${minis === 1 ? "" : "s"} planned` : "Plan checkpoints →"}</span>` +
+          `</button>`
+        );
+      })
+      .join("");
 }
 
 function renderMonth() {
@@ -374,9 +500,13 @@ function renderMonth() {
 
 function chipHtml(e) {
   const conflict = conflictsFor(e.id).length > 0;
+  const label = isDeadline(e)
+    ? `Due · ${escapeHtml(e.title)}`
+    : `${formatTime(e.start)} ${escapeHtml(e.title)}`;
   return (
-    `<div class="chip${conflict ? " conflict" : ""}" data-id="${e.id}" draggable="true" role="button" tabindex="0" style="--c:${e.color}">` +
-    `<i></i>${conflict ? "⚠ " : ""}${formatTime(e.start)} ${escapeHtml(e.title)}</div>`
+    `<div class="chip${conflict ? " conflict" : ""}" data-id="${e.id}" draggable="true" role="button" tabindex="0" ` +
+    `data-priority="${priorityOf(e)}" style="--c:${e.color}">` +
+    `<i></i>${conflict ? "⚠ " : ""}${label}</div>`
   );
 }
 
@@ -418,7 +548,10 @@ function weekTitle(start, end) {
 }
 
 function dayColumnHtml(key, isToday) {
-  const list = eventsOn(key);
+  const all = eventsOn(key);
+  // due dates are all-day reminders, so they sit above the timed grid
+  const dueList = all.filter(isDeadline);
+  const list = all.filter((e) => !isDeadline(e));
 
   // overlapping events: put each in the first column that's free, then split the width
   const laneEnds = [];
@@ -439,6 +572,15 @@ function dayColumnHtml(key, isToday) {
     })
     .join("");
 
+  // all-day reminder strip at the top of the column
+  html += dueList
+    .map(
+      (e, i) =>
+        `<div class="week-event due" data-id="${e.id}" draggable="true" role="button" tabindex="0" data-priority="${priorityOf(e)}" ` +
+        `style="--c:${e.color};top:${i * 22}px;height:18px;left:0;width:100%">Due · ${escapeHtml(e.title)}</div>`,
+    )
+    .join("");
+
   html += list
     .map((e, i) => {
       // position is just minutes converted to pixels; 22px minimum so short events stay clickable
@@ -450,6 +592,7 @@ function dayColumnHtml(key, isToday) {
       const conflict = conflictsFor(e.id).length > 0;
       return (
         `<div class="week-event${conflict ? " conflict" : ""}" data-id="${e.id}" draggable="true" role="button" tabindex="0" ` +
+        `data-priority="${priorityOf(e)}" ` +
         `style="--c:${e.color};top:${top}px;height:${height}px;left:${lanes[i] * width}%;width:${width}%">` +
         `${conflict ? "⚠ " : ""}${escapeHtml(e.title)}<small>${formatTime(e.start)} - ${formatTime(e.end)}</small></div>`
       );
@@ -512,6 +655,7 @@ function syllabusEvents() {
         start: "11:30",
         end: "12:45",
         color: CLASS_COLOR,
+        priority: "medium",
       });
     }
   }
@@ -524,6 +668,8 @@ function syllabusEvents() {
       start: "23:00",
       end: "23:59",
       color: DUE_COLOR,
+      due: true,
+      priority: "high",
     });
   });
   return events;
@@ -548,6 +694,7 @@ function workEvents() {
           start: s.start,
           end: s.end,
           color: WORK_COLOR,
+          priority: "low",
         });
       });
   }
@@ -559,6 +706,7 @@ function workEvents() {
       start: s.start,
       end: s.end,
       color: WORK_COLOR,
+      priority: "low",
     });
   });
   return events;
@@ -566,16 +714,47 @@ function workEvents() {
 
 // ---- mini-deadlines ----
 
-// first free one-hour block on the day, or on one of the few days before it
-function findFreeSlot(key, parentId, placed) {
+// spreads N checkpoints over the days leading up to the deadline
+function checkpointPlan(deadline, count) {
+  const daysToDeadline = Math.max(
+    1,
+    Math.round((fromKey(deadline.date) - startOfDay(new Date())) / 86400000),
+  );
+  const span = Math.max(1, Math.min(MINI_SPAN_DAYS, daysToDeadline));
+  return Array.from({ length: count }, (_, i) => ({
+    label: MINI_LABELS[i] || `Checkpoint ${i + 1}`,
+    daysBefore: Math.max(0, Math.round((span * (count - i)) / count)),
+  }));
+}
+
+// first free one-hour block on the day, or on one of the few days before it.
+// Never returns a slot in the past.
+function findFreeSlot(key, parentId, placed = [], baseEvents = state.events) {
+  const today = startOfDay(new Date());
   let day = fromKey(key);
+
   for (let attempt = 0; attempt < 4; attempt++) {
     const dayKey = toKey(day);
-    const busy = state.events
-      .filter((e) => e.date === dayKey && e.parent !== parentId)
+    if (day < today) break; // never schedule something that already happened
+
+    const busy = baseEvents
+      .filter(
+        (e) => e.date === dayKey && e.parent !== parentId && !isDeadline(e),
+      )
       .concat(placed.filter((e) => e.date === dayKey))
       .map((e) => [toMinutes(e.start), toMinutes(e.end)]);
-    for (let m = 9 * 60; m + 60 <= 22 * 60; m += 60) {
+
+    // on today, don't suggest hours that already passed
+    let startMinute = 9 * 60;
+    if (dayKey === todayKey()) {
+      const now = new Date();
+      startMinute = Math.max(
+        startMinute,
+        Math.ceil((now.getHours() * 60 + now.getMinutes()) / 60) * 60,
+      );
+    }
+
+    for (let m = startMinute; m + 60 <= 22 * 60; m += 60) {
       if (!busy.some(([start, end]) => m < end && m + 60 > start)) {
         return {
           date: dayKey,
@@ -588,15 +767,22 @@ function findFreeSlot(key, parentId, placed) {
   return null;
 }
 
-// three checkpoints leading up to the deadline, each in free time
-function miniEventsFor(deadline) {
+// N checkpoints leading up to the deadline, each in free time
+function miniEventsFor(
+  deadline,
+  count = DEFAULT_CHECKPOINTS,
+  baseEvents = state.events,
+) {
   const base = deadline.title.replace(/ Due$/, "");
+  const plan = checkpointPlan(deadline, count);
   const placed = [];
-  MINI_STEPS.forEach((step, i) => {
+
+  plan.forEach((step, i) => {
     const slot = findFreeSlot(
       toKey(addDays(fromKey(deadline.date), -step.daysBefore)),
       deadline.id,
       placed,
+      baseEvents,
     );
     if (!slot) return;
     placed.push({
@@ -607,18 +793,10 @@ function miniEventsFor(deadline) {
       start: slot.start,
       end: addMinutes(slot.start, 60),
       color: MINI_COLOR,
+      priority: priorityOf(deadline),
     });
   });
   return placed;
-}
-
-function toggleMiniDeadlines(deadline) {
-  const hasMinis = state.events.some((e) => e.parent === deadline.id);
-  state.events = hasMinis
-    ? state.events.filter((e) => e.parent !== deadline.id)
-    : state.events.concat(miniEventsFor(deadline));
-  saveEvents();
-  render();
 }
 
 // kind is "syllabus" or "work"; both use the same three-step dialog
@@ -632,7 +810,8 @@ function openUpload(kind) {
   // view document above events
   $("#s-compare").src = upload.doc().file;
   $("#s-help").textContent = upload.help;
-  $("#s-rules").textContent = `Accepted: PDF (.pdf) only, up to ${MAX_FILE_MB} MB. ${upload.rules}`;
+  $("#s-rules").textContent =
+    `Accepted: PDF (.pdf) only, up to ${MAX_FILE_MB} MB. ${upload.rules}`;
   // clear last file picked
   $("#s-input").value = "";
   checkFile();
@@ -641,6 +820,8 @@ function openUpload(kind) {
   pendingRows = upload.list(pendingEvents);
   $("#s-list").innerHTML = pendingRows.map(rowHtml).join("");
   $("#s-error").textContent = "";
+  $("#s-study-toggle").checked = true;
+  renderStudySuggestions();
   $("#syllabus-dialog").showModal();
 }
 
@@ -649,7 +830,8 @@ function openUpload(kind) {
 function checkFile() {
   const file = $("#s-input").files[0];
   let error = "";
-  if (file && !/\.pdf$/i.test(file.name)) error = "Invalid file type. Choose a .pdf file.";
+  if (file && !/\.pdf$/i.test(file.name))
+    error = "Invalid file type. Choose a .pdf file.";
   else if (file && file.size === 0) error = "Empty file. Choose another PDF.";
   else if (file && file.size > MAX_FILE_MB * 1024 * 1024)
     error = `File exceeds ${MAX_FILE_MB} MB. Choose a smaller PDF.`;
@@ -657,7 +839,10 @@ function checkFile() {
   const status = $("#s-status");
   status.className = error ? "file-error" : "";
   status.textContent =
-    error || (file ? `Selected: ${file.name}. Demo note: sample data is used instead of this file.` : "");
+    error ||
+    (file
+      ? `Selected: ${file.name}. Demo note: sample data is used instead of this file.`
+      : "");
   $("#s-upload").disabled = !file || Boolean(error);
 }
 
@@ -680,43 +865,115 @@ function rowHtml(row) {
   return `<li><label><input type="checkbox" checked> ${row.name}</label><div>${inputs}</div></li>`;
 }
 
-// gets events that were checked and applies edits
-function selectedEvents() {
+// gathers the checked rows and any edits without validating them
+function collectRows() {
   const events = [];
   let error = "";
   [...$("#s-list").children].forEach((li, i) => {
     if (!li.querySelector("[type=checkbox]").checked) return;
+    const row = pendingRows[i];
+    if (!row) return;
     const changes = {};
     li.querySelectorAll("input[name]").forEach((input) => {
       changes[input.name] = input.value.trim();
     });
-    const row = pendingRows[i];
     const edited = row.events.map((e) => ({ ...e, ...changes }));
-    if (Object.values(changes).includes("")) error ||= `${row.name}: every field must be filled.`;
-    else if (edited[0].end <= edited[0].start) error ||= `${row.name}: start time must be before end time.`;
+    if (Object.values(changes).includes(""))
+      error ||= `${row.name}: every field must be filled.`;
+    else if (edited[0].end <= edited[0].start)
+      error ||= `${row.name}: start time must be before end time.`;
     events.push(...edited);
   });
-  if (!events.length) error ||= "At least one row must be checked to add.";
-  $("#s-error").textContent = error;
-  return error ? null : events;
+  return { events, error };
+}
+
+// gets events that were checked and applies edits
+function selectedEvents() {
+  const { events, error } = collectRows();
+  const message =
+    error || (!events.length ? "At least one row must be checked to add." : "");
+  $("#s-error").textContent = message;
+  return message ? null : events;
+}
+
+// base calendar used when suggesting study time (syllabus events are being replaced)
+function baseForStudy(events) {
+  return state.events
+    .filter(
+      (e) =>
+        !e.id.startsWith("syl-") &&
+        !(e.parent && e.parent.startsWith("syl-due-")),
+    )
+    .concat(events);
+}
+
+// one plan per deadline, so checkpoints don't land on top of each other
+function studyPlanFor(deadlines, base, count = DEFAULT_CHECKPOINTS) {
+  const placed = [];
+  deadlines.forEach((d) => {
+    placed.push(...miniEventsFor(d, count, base.concat(placed)));
+  });
+  return placed;
+}
+
+// review-step preview of the study time the calendar would add
+function renderStudySuggestions() {
+  const box = $("#s-study");
+  if (currentUpload !== "syllabus") {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+
+  const { events } = collectRows();
+  const plan = studyPlanFor(events.filter(isDeadline), baseForStudy(events));
+
+  $("#s-study-list").innerHTML = plan.length
+    ? plan
+        .map(
+          (m) =>
+            `<li><b>${escapeHtml(m.title)}</b><small>${formatShortDate(m.date)} · ${formatTime(m.start)} – ${formatTime(m.end)}</small></li>`,
+        )
+        .join("")
+    : `<li class="preview-empty">No free study time found before these deadlines.</li>`;
 }
 
 async function confirmUpload() {
   const upload = UPLOADS[currentUpload];
   const events = selectedEvents();
   if (!events) return;
-  // if a deadline is moved or wasn't checked, remove its old mini-deadlines
-  const stale = (mini) =>
-    currentUpload === "syllabus" &&
-    !events.some((e) => e.id === mini.parent && e.date === state.events.find((old) => old.id === mini.parent)?.date);
+
+  // checkpoints tied to a syllabus deadline are rebuilt with the schedule
+  const isSylCheckpoint = (e) =>
+    currentUpload === "syllabus" && e.parent && e.parent.startsWith("syl-due-");
   // drop old events from this document first so re-adding doesn't duplicate them
-  const replaced = state.events.filter((e) => e.id.startsWith(upload.prefix) || (e.parent && stale(e)));
-  if (replaced.length && !await window.eventManagement.confirm(
-    "Replace existing schedule?",
-    `${replaced.length} existing event(s), including any affected checkpoints, will be replaced or removed. ${events.length} reviewed event(s) will be added.\n\nOther events will stay on your calendar. You can undo this change.`,
-    "Replace schedule", true, replaced,
-  )) return;
-  state.events = state.events.filter((e) => !replaced.includes(e)).concat(events);
+  const replaced = state.events.filter(
+    (e) => e.id.startsWith(upload.prefix) || isSylCheckpoint(e),
+  );
+
+  // optional: add the automated study suggestions shown in the review step
+  const wantStudy =
+    currentUpload === "syllabus" && $("#s-study-toggle").checked;
+  const study = wantStudy
+    ? studyPlanFor(events.filter(isDeadline), baseForStudy(events))
+    : [];
+  const added = events.concat(study);
+
+  if (
+    replaced.length &&
+    !(await window.eventManagement.confirm(
+      "Replace existing schedule?",
+      `${replaced.length} existing event(s), including any affected checkpoints, will be replaced or removed. ${added.length} reviewed event(s) will be added.\n\nOther events will stay on your calendar. You can undo this change.`,
+      "Replace schedule",
+      true,
+      replaced,
+    ))
+  )
+    return;
+
+  state.events = state.events
+    .filter((e) => !replaced.includes(e))
+    .concat(added);
   saveEvents(replaced.length ? "Schedule replaced." : "Schedule added.");
   render();
 
@@ -746,8 +1003,11 @@ function openEvent(id) {
     day: "numeric",
     year: "numeric",
   });
-  $("#e-time").textContent = `${formatTime(e.start)} - ${formatTime(e.end)}`;
-
+  $("#e-time").textContent = isDeadline(e)
+    ? "All-day reminder"
+    : `${formatTime(e.start)} - ${formatTime(e.end)}`;
+  $("#e-priority").innerHTML =
+    `<i class="prio-pill ${priorityOf(e)}">${PRIORITIES[priorityOf(e)].label} priority</i>`;
   // if this event overlaps something, say what and offer a shortcut to the details
   const conflict = conflictsFor(id)[0];
   $("#e-conflict").hidden = !conflict;
@@ -864,11 +1124,16 @@ function showConflictInCalendar() {
 
 async function resetCalendar() {
   if (!state.events.length) return;
-  if (!await window.eventManagement.confirm(
-    "Clear calendar?",
-    `All ${state.events.length} events will be removed, including classes, shifts, deadlines and checkpoints. You can undo this change.`,
-    "Clear calendar", true, state.events,
-  )) return;
+  if (
+    !(await window.eventManagement.confirm(
+      "Clear calendar?",
+      `All ${state.events.length} events will be removed, including classes, shifts, deadlines and checkpoints. You can undo this change.`,
+      "Clear calendar",
+      true,
+      state.events,
+    ))
+  )
+    return;
   state.events = [];
   saveEvents("Calendar cleared.");
   render();
@@ -902,7 +1167,13 @@ $("#view-week").onclick = () => setView("week");
 $("#upload-syllabus").onclick = () => openUpload("syllabus");
 $("#upload-work").onclick = () => openUpload("work");
 $("#s-input").onchange = checkFile;
+$("#s-list").addEventListener("input", renderStudySuggestions);
 $("#s-upload").onclick = () => showStep(2);
+$("#upcoming").onclick = (e) => {
+  const btn = e.target.closest("[data-deadline]");
+  if (btn) openEvent(btn.dataset.deadline);
+};
+
 $("#s-back").onclick = () => showStep(0);
 $("#s-confirm").onclick = confirmUpload;
 $("#s-finish").onclick = () => $("#syllabus-dialog").close();
@@ -955,6 +1226,60 @@ $("#view").onclick = (e) => {
 
 $("#e-close").onclick = () => $("#event-dialog").close();
 
+function renderMiniPreview(list) {
+  $("#e-preview-list").innerHTML = list
+    .map(
+      (m, i) =>
+        `<li data-idx="${i}">
+          <input class="mini-title" value="${escapeHtml(m.title)}" aria-label="Checkpoint title">
+          <div class="mini-fields">
+            <input class="mini-date" type="date" value="${m.date}" aria-label="Checkpoint date">
+            <input class="mini-start" type="time" value="${m.start}" aria-label="Checkpoint start">
+            <input class="mini-end" type="time" value="${m.end}" aria-label="Checkpoint end">
+            <select class="mini-priority" aria-label="Checkpoint priority">
+              <option value="high"${m.priority === "high" ? " selected" : ""}>High</option>
+              <option value="medium"${m.priority === "medium" ? " selected" : ""}>Medium</option>
+              <option value="low"${m.priority === "low" ? " selected" : ""}>Low</option>
+            </select>
+          </div>
+        </li>`,
+    )
+    .join("");
+}
+
+function readMiniPreview() {
+  const list = [];
+  [...$("#e-preview-list").children].forEach((li, i) => {
+    const base = previewMiniEvents[i];
+    if (!base) return;
+    list.push({
+      ...base,
+      title: li.querySelector(".mini-title").value.trim(),
+      date: li.querySelector(".mini-date").value,
+      start: li.querySelector(".mini-start").value,
+      end: li.querySelector(".mini-end").value,
+      priority: li.querySelector(".mini-priority").value,
+    });
+  });
+  return list;
+}
+
+function suggestCheckpoints() {
+  const e = state.events.find((ev) => ev.id === openEventId);
+  if (!e) return;
+  const count = Math.min(
+    MAX_CHECKPOINTS,
+    Math.max(1, Number($("#e-mini-count").value) || DEFAULT_CHECKPOINTS),
+  );
+  $("#e-mini-count").value = count;
+  previewMiniEvents = miniEventsFor(e, count);
+  if (!previewMiniEvents.length) {
+    alert("No free time found for checkpoints!");
+    return;
+  }
+  renderMiniPreview(previewMiniEvents);
+}
+
 $("#e-mini-toggle").onclick = async () => {
   const e = state.events.find((ev) => ev.id === openEventId);
   if (!e) return;
@@ -962,34 +1287,34 @@ $("#e-mini-toggle").onclick = async () => {
   const existingMinis = state.events.filter((ev) => ev.parent === e.id);
 
   if (existingMinis.length) {
-    if (!await window.eventManagement.confirm(
-      "Remove checkpoints?",
-      `Remove ${existingMinis.length} checkpoint(s) for ${e.title}? The assignment itself will stay on the calendar.`,
-      "Remove checkpoints", true, existingMinis,
-    )) return;
+    if (
+      !(await window.eventManagement.confirm(
+        "Remove checkpoints?",
+        `Remove ${existingMinis.length} checkpoint(s) for ${e.title}? The assignment itself will stay on the calendar.`,
+        "Remove checkpoints",
+        true,
+        existingMinis,
+      ))
+    )
+      return;
     state.events = state.events.filter((ev) => ev.parent !== e.id);
     saveEvents("Checkpoints removed.");
     $("#event-dialog").close();
     render();
   } else {
-    // Otherwise, calculate the slots and show the preview
-    previewMiniEvents = miniEventsFor(e);
-
-    if (previewMiniEvents.length === 0) {
-      alert("No free time found for checkpoints!");
-      return;
-    }
-
-    $("#e-preview-list").innerHTML = previewMiniEvents
-      .map(
-        (m) =>
-          `<li><b>${escapeHtml(m.title)}</b><small>${formatShortDate(m.date)} · ${formatTime(m.start)} - ${formatTime(m.end)}</small></li>`,
-      )
-      .join("");
-
+    suggestCheckpoints();
+    if (!previewMiniEvents.length) return;
     $("#e-main-step").hidden = true;
     $("#e-preview-step").hidden = false;
   }
+};
+
+$("#e-regenerate").onclick = suggestCheckpoints;
+
+$("#e-mini-count").oninput = () => {
+  const v = Number($("#e-mini-count").value);
+  if (v > MAX_CHECKPOINTS) $("#e-mini-count").value = MAX_CHECKPOINTS;
+  if (v < 1) $("#e-mini-count").value = 1;
 };
 
 // Preview step buttons
@@ -999,9 +1324,23 @@ $("#e-preview-cancel").onclick = () => {
 };
 
 $("#e-preview-confirm").onclick = () => {
-  if (!previewMiniEvents.length) return;
-  // Add the proposed events to the calendar
-  state.events = state.events.concat(previewMiniEvents);
+  const items = readMiniPreview();
+  if (!items.length) return;
+  const bad = items.find(
+    (m) =>
+      !m.title ||
+      !m.date ||
+      !m.start ||
+      !m.end ||
+      toMinutes(m.end) <= toMinutes(m.start),
+  );
+  if (bad) {
+    alert(
+      "Every checkpoint needs a title, a date, and an end time after the start time.",
+    );
+    return;
+  }
+  state.events = state.events.concat(items);
   previewMiniEvents = [];
   saveEvents("Checkpoints added.");
   $("#event-dialog").close();
