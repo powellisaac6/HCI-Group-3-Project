@@ -1,0 +1,144 @@
+/* Expandable sidebar controls use the existing Shift theme. */
+aside {
+  overflow-y: auto;
+}
+
+.sidebar-section {
+  flex-shrink: 0;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.sidebar-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px;
+  border-radius: 15px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+}
+
+.sidebar-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-section > summary:hover {
+  background: var(--bg);
+}
+
+.sidebar-section > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.sidebar-section-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-section-count {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sidebar-section-arrow {
+  transition: transform 0.15s;
+}
+
+.sidebar-section[open] > summary .sidebar-section-arrow {
+  transform: rotate(180deg);
+}
+
+.sidebar-section.has-conflicts {
+  border-color: var(--danger);
+}
+
+.sidebar-section.has-conflicts > summary {
+  background: #f8e6e9;
+  color: var(--danger);
+}
+
+.sidebar-section.has-conflicts .sidebar-section-count {
+  background: var(--danger);
+  color: white;
+}
+
+.sidebar-section-content {
+  padding: 0 10px 10px;
+}
+
+.sidebar-section-content > .conflict-alert,
+.sidebar-section-content > .upcoming {
+  margin: 0;
+}
+
+#sidebar-conflicts #conflict-alert {
+  padding: 8px 2px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+#sidebar-conflicts #conflict-alert > strong {
+  display: none;
+}
+
+#sidebar-conflicts .btn {
+  width: 100%;
+  white-space: normal;
+}
+
+#sidebar-deadlines #upcoming > h2 {
+  display: none;
+}
+
+#sidebar-deadlines #due-alert:not([hidden]) {
+  margin-bottom: 10px;
+}
+
+.sidebar-section-note {
+  margin: 8px 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sidebar-screen-reader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Give both upload actions matching default, hover and focus states. */
+#upload-syllabus,
+#upload-work {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+#upload-syllabus:hover,
+#upload-work:hover {
+  border-color: #584a8f;
+  background: #584a8f;
+  color: white;
+  filter: none;
+}
+
+#upload-syllabus:focus-visible,
+#upload-work:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
