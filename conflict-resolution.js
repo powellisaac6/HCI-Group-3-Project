@@ -18,6 +18,8 @@
         <form id="resolution-form">
           <label>New date <input id="resolution-date" type="date" required></label>
           <label>New start time <input id="resolution-start" type="time" required></label>
+          <button class="btn" id="resolution-suggest" type="button">Find available time</button>
+          <p id="resolution-suggestion" role="status"></p>
           <p id="resolution-preview" aria-live="polite"></p>
           <section class="resolution-commitments" aria-labelledby="resolution-commitments-title">
             <h3 id="resolution-commitments-title">Daily commitments</h3>
@@ -63,6 +65,9 @@
     const start = $("resolution-start").value;
     const date = $("resolution-date").value;
     window.calendarNavigation.renderCommitments(shift, date, start);
+    const error = shiftTimeError(shift, date, start);
+    showError(error);
+    $("resolution-form").querySelector("[type=submit]").disabled = Boolean(error);
     if (!shift || !start || !date) {
       $("resolution-preview").textContent = "";
       return;
@@ -76,21 +81,42 @@
           `(${Math.floor(length / 60)} hr${length % 60 ? ` ${length % 60} min` : ""})`;
   }
 
-  $("c-reschedule").onclick = () => {
-    if (!openConflict) return;
-    const shift = state.events.find((e) => e.id === openConflict.work.id);
+  function suggestTime(firstDate, dayCount = 8) {
+    const shift = getShift();
+    if (!shift) return;
+    const slot = suggestShiftTime(shift, state.events, firstDate, dayCount);
+    if (slot) {
+      $("resolution-date").value = slot.date;
+      $("resolution-start").value = slot.start;
+    }
+    $("resolution-suggestion").textContent = slot
+      ? "Suggested available time. Review it before saving. Suggestions run between 9 AM and 10 PM."
+      : "No daytime slot found in this search. Choose another date or enter a free time manually.";
+    updatePreview();
+  }
+
+  function openResolution(id) {
+    const shift = state.events.find((e) => e.id === id && isWork(e));
     if (!shift) return;
     shiftId = shift.id;
     $("resolution-date").value = shift.date;
     $("resolution-start").value = shift.start;
-    showError();
-    updatePreview();
+    suggestTime(shift.date < todayKey() ? todayKey() : shift.date);
     dialog.showModal();
+  }
+  window.shiftResolution = { open: openResolution };
+  $("c-reschedule").onclick = () => {
+    if (openConflict) openResolution(openConflict.work.id);
+  };
+  $("resolution-suggest").onclick = () => {
+    const date = $("resolution-date").value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || toKey(fromKey(date)) !== date) return;
+    suggestTime(date);
   };
 
   for (const id of ["resolution-date", "resolution-start"]) {
     $(id).oninput = () => {
-      showError();
+      $("resolution-suggestion").textContent = "";
       updatePreview();
     };
   }
@@ -103,25 +129,9 @@
 
     const date = $("resolution-date").value;
     const start = $("resolution-start").value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(start) || toKey(fromKey(date)) !== date) {
-      return showError("Enter a valid date and start time.");
-    }
-
+    const error = shiftTimeError(shift, date, start);
+    if (error) return showError(error);
     const length = duration(shift);
-    const startMinutes = toMinutes(start);
-    const endMinutes = startMinutes + length;
-    if (length <= 0 || startMinutes < 0 || endMinutes > 1440) {
-      return showError("The full shift must fit within one day.");
-    }
-
-    // Check every other event, not just the original conflict.
-    const overlap = state.events.find((e) =>
-      e.id !== shift.id && e.date === date && !isDeadline(e) &&
-      startMinutes < toMinutes(e.end) && endMinutes > toMinutes(e.start),
-    );
-    if (overlap) {
-      return showError(`That time overlaps ${overlap.title} (${formatTime(overlap.start)} – ${formatTime(overlap.end)}).`);
-    }
 
     const end = addMinutes(start, length);
     if (!await window.eventManagement.confirm(

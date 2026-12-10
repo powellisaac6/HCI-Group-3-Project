@@ -77,3 +77,17 @@
 .resolution-success-content .actions {
   justify-content: center;
 }
+/* Import preview shares the existing dialog and color tokens. */
+.import-conflicts {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.import-conflicts ul { padding-left: 20px; }
+.import-conflicts li + li { margin-top: 12px; }
+.import-conflicts p { margin: 6px 0; }
+#resolution-error { color: var(--danger); }
+#resolution-suggestion { font-size: 13px; color: var(--muted); }
+#resolution-form button:disabled { opacity: 0.5; cursor: not-allowed; }

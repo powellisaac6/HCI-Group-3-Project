@@ -273,6 +273,39 @@ function eventsOn(key) {
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
+// Shared by import previews and the shift editor. Suggestions prefer daytime
+// hours, but users can enter any valid free time manually.
+function shiftTimeError(shift, date, start, events = state.events) {
+  if (!shift) return "Shift not found. Reopen the conflict and try again.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || toKey(fromKey(date)) !== date)
+    return "Enter a valid date and start time.";
+  const length = toMinutes(shift.end) - toMinutes(shift.start);
+  const first = toMinutes(start);
+  const last = first + length;
+  if (length <= 0 || last > 1440) return "The full shift must fit within one day.";
+  const overlap = events.find((e) => e.id !== shift.id && e.date === date &&
+    !isDeadline(e) && first < toMinutes(e.end) && last > toMinutes(e.start));
+  return overlap
+    ? `That time overlaps ${overlap.title} (${formatTime(overlap.start)} – ${formatTime(overlap.end)}).`
+    : "";
+}
+
+function suggestShiftTime(shift, events = state.events, firstDate = shift.date, dayCount = 8) {
+  const length = toMinutes(shift.end) - toMinutes(shift.start);
+  // Look forward from the existing start on the first day, then from 9 AM.
+  for (let day = 0; day < dayCount; day++) {
+    const date = toKey(addDays(fromKey(firstDate), day));
+    const first = day === 0 && date === shift.date
+      ? Math.max(540, Math.ceil(toMinutes(shift.start) / 15) * 15) : 540;
+    for (let minute = first; minute + length <= 1320 && length > 0; minute += 15) {
+      const start = addMinutes("00:00", minute);
+      if (!shiftTimeError(shift, date, start, events)) return { date, start };
+    }
+  }
+  return null;
+}
+
 // ---- conflict detection ----
 
 const isWork = (e) => e.id.startsWith("work-");
@@ -396,7 +429,8 @@ function renderConflictAlert() {
     alert.innerHTML =
       `<strong>⚠ ${count} schedule conflict${count === 1 ? "" : "s"}</strong>` +
       `<span>First: ${formatShortDate(next.date)}, ${escapeHtml(next.school.title)}</span>` +
-      `<button class="btn danger" id="view-conflicts">View conflicts</button>`;
+      `<button class="btn danger" id="view-conflicts">View conflicts</button>` +
+      `<button class="btn" id="resolve-next-conflict">Reschedule first conflict</button>`;
   }
 }
 
@@ -919,8 +953,58 @@ function studyPlanFor(deadlines, base, count = DEFAULT_CHECKPOINTS) {
   return placed;
 }
 
+function projectUpload(events) {
+  const prefix = UPLOADS[currentUpload].prefix;
+  const replaced = state.events.filter((e) => e.id.startsWith(prefix) ||
+    (currentUpload === "syllabus" && e.parent?.startsWith("syl-due-")));
+  const base = state.events.filter((e) => !replaced.includes(e)).concat(events);
+  const study = currentUpload === "syllabus" && $("#s-study-toggle").checked
+    ? studyPlanFor(events.filter(isDeadline), base) : [];
+  return { replaced, added: events.concat(study), events: base.concat(study) };
+}
+
+function renderImportConflicts() {
+  const box = $("#s-conflict-preview");
+  const { events, error } = collectRows();
+  box.replaceChildren();
+  if (error || !events.length) {
+    box.textContent = error || "Select events to preview schedule conflicts.";
+    return;
+  }
+  const projected = projectUpload(events).events;
+  if (!projected.some(isSchool) || !projected.some(isWork)) {
+    box.textContent = "Add both a syllabus and work schedule to preview school/work conflicts.";
+    return;
+  }
+  const conflicts = findConflicts(projected);
+  const heading = document.createElement("strong");
+  heading.textContent = conflicts.length
+    ? `${conflicts.length} upcoming conflict(s) if you add this schedule`
+    : "No upcoming school/work conflicts in this preview.";
+  box.append(heading);
+  const list = document.createElement("ul");
+  const shifts = new Set();
+  for (const conflict of conflicts) {
+    const row = document.createElement("li");
+    row.textContent = `${formatLongDate(conflict.date)}: ${conflict.school.title} and ${conflict.work.title}, ` +
+      `${minutesToTime(conflict.start)} – ${minutesToTime(conflict.end)} (${conflict.end - conflict.start} min overlap).`;
+    if (!shifts.has(conflict.work.id)) {
+      shifts.add(conflict.work.id);
+      const slot = suggestShiftTime(conflict.work, projected);
+      const suggestion = document.createElement("p");
+      suggestion.textContent = slot
+        ? `Suggested shift start: ${formatLongDate(slot.date)}, ${formatTime(slot.start)}. Add the schedule, then use Reschedule first conflict to review and apply a change.`
+        : "No daytime slot found in the next 8 days. After importing, choose a date/time in Reschedule shift.";
+      row.append(suggestion);
+    }
+    list.append(row);
+  }
+  box.append(list);
+}
+
 // review-step preview of the study time the calendar would add
 function renderStudySuggestions() {
+  renderImportConflicts();
   const box = $("#s-study");
   if (currentUpload !== "syllabus") {
     box.hidden = true;
@@ -946,21 +1030,7 @@ async function confirmUpload() {
   const events = selectedEvents();
   if (!events) return;
 
-  // checkpoints tied to a syllabus deadline are rebuilt with the schedule
-  const isSylCheckpoint = (e) =>
-    currentUpload === "syllabus" && e.parent && e.parent.startsWith("syl-due-");
-  // drop old events from this document first so re-adding doesn't duplicate them
-  const replaced = state.events.filter(
-    (e) => e.id.startsWith(upload.prefix) || isSylCheckpoint(e),
-  );
-
-  // optional: add the automated study suggestions shown in the review step
-  const wantStudy =
-    currentUpload === "syllabus" && $("#s-study-toggle").checked;
-  const study = wantStudy
-    ? studyPlanFor(events.filter(isDeadline), baseForStudy(events))
-    : [];
-  const added = events.concat(study);
+  const { replaced, added } = projectUpload(events);
 
   if (
     replaced.length &&
@@ -1171,6 +1241,7 @@ $("#upload-syllabus").onclick = () => openUpload("syllabus");
 $("#upload-work").onclick = () => openUpload("work");
 $("#s-input").onchange = checkFile;
 $("#s-list").addEventListener("input", renderStudySuggestions);
+$("#s-study-toggle").addEventListener("change", renderImportConflicts);
 $("#s-upload").onclick = () => showStep(2);
 $("#upcoming").onclick = (e) => {
   const btn = e.target.closest("[data-deadline]");
@@ -1191,6 +1262,8 @@ $("#reset").onclick = resetCalendar;
 // the alert is rebuilt on every render, so listen on the container
 $("#conflict-alert").onclick = (e) => {
   if (e.target.closest("#view-conflicts")) openConflicts();
+  if (e.target.closest("#resolve-next-conflict") && state.conflicts.length)
+    window.shiftResolution.open(state.conflicts[0].work.id);
 };
 
 $("#c-list").onclick = (e) => {
